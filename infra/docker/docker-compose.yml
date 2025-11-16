@@ -1,0 +1,64 @@
+version: '3.8'
+
+services:
+  # PostgreSQL Database
+  postgres:
+    image: postgres:16-alpine
+    container_name: llmops-postgres
+    environment:
+      POSTGRES_USER: llmops
+      POSTGRES_PASSWORD: llmops
+      POSTGRES_DB: llmops_farsi
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U llmops"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # Collector API
+  collector-api:
+    build:
+      context: ../../apps/collector-api
+      dockerfile: ../../infra/docker/Dockerfile.collector-api
+    container_name: llmops-collector-api
+    environment:
+      DATABASE_URL: postgresql://llmops:llmops@postgres:5432/llmops_farsi
+      API_HOST: 0.0.0.0
+      API_PORT: 8000
+      API_KEYS: dev-key-12345,another-key-67890
+      CORS_ORIGINS: http://localhost:3001,http://localhost:3000
+      LOG_LEVEL: INFO
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ../../apps/collector-api:/app
+    command: uvicorn src.main:app --host 0.0.0.0 --port 8000 --reload
+
+  # Web Console
+  web-console:
+    build:
+      context: ../../apps/web-console
+      dockerfile: ../../infra/docker/Dockerfile.web-console
+    container_name: llmops-web-console
+    environment:
+      VITE_API_URL: http://localhost:8000
+      VITE_API_KEY: dev-key-12345
+    ports:
+      - "3001:3001"
+    depends_on:
+      - collector-api
+    volumes:
+      - ../../apps/web-console:/app
+      - /app/node_modules
+    command: npm run dev -- --host 0.0.0.0 --port 3001
+
+volumes:
+  postgres_data:

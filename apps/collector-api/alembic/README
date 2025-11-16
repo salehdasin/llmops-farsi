@@ -1,0 +1,17 @@
+Generic single-database configuration for Alembic.
+
+To create a new migration:
+
+    alembic revision --autogenerate -m "Description of change"
+
+To apply migrations:
+
+    alembic upgrade head
+
+To view migration history:
+
+    alembic history
+
+To downgrade:
+
+    alembic downgrade -1
